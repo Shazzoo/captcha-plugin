@@ -74,6 +74,13 @@ class GuardsProtectedActions
             $guard->provider()->tokenField() => $request->header(self::TOKEN_HEADER),
         ], $request instanceof Request ? $request : Request::create('/'), (string) ($settings['context'] ?? 'default'));
 
+        // De controle heeft het token verbruikt, ook als hij slaagt: Turnstile
+        // accepteert elk token maar één keer. Een Livewire-pagina blijft staan,
+        // dus zonder verse challenge stuurt de volgende klik (na een
+        // validatiefout in de actie zelf, bijvoorbeeld) het oude token mee en
+        // krijgt de bezoeker een onterechte captchafout.
+        $component->dispatch('captcha-reset');
+
         if ($result->passed) {
             return;
         }
@@ -81,10 +88,6 @@ class GuardsProtectedActions
         // Op het validatieveld dat het component toch al toont, zodat de
         // melding verschijnt zonder dat wij zijn weergave hoeven te kennen.
         $component->addError((string) ($settings['error_field'] ?? 'captcha'), $result->message());
-
-        // Een verbruikt token is niet nog eens te gebruiken; vraag de browser
-        // om een verse challenge voor de volgende poging.
-        $component->dispatch('captcha-reset');
 
         $returnEarly();
     }
